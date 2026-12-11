@@ -3,7 +3,8 @@
 Website luyện trắc nghiệm **Giải tích 1** và **Xác suất thống kê**, xây dựng từ giao diện `index.html` ban đầu (bản gốc giữ tại `index.template.html`).
 
 - 17 đề HTML trong `GiaiTich/` và `SXTK/`, tổng cộng 600 câu có đáp án.
-- Luyện từng câu: chọn phương án, kiểm tra đáp án; thi thử có đồng hồ và tự nộp khi hết giờ.
+- Chọn đáp án là hiện ngay đúng/sai, giải thích ngắn, kiến thức cần nhớ và cách dùng Casio fx-580VN X khi phù hợp; lựa chọn đầu tiên được giữ để chấm điểm.
+- Thi thử có đồng hồ, giải thích ngay sau khi chọn và tự nộp khi hết giờ.
 - Đánh dấu câu cần xem lại, xáo câu hỏi, lưu tiến độ, lịch sử 50 bài, làm lại câu chưa đúng.
 - Tự nạp HTML cùng cấu trúc đề nguồn, JSON, TXT, DOCX hoặc PDF có lớp văn bản. Có bước xem trước, sửa câu hỏi/phương án, bổ sung đáp án và bỏ câu nhận diện sai.
 - Xuất JSON để gửi bạn bè. Đề riêng lưu bằng IndexedDB, tiến độ và lịch sử lưu bằng localStorage trên trình duyệt; không đồng bộ giữa thiết bị, không có tài khoản/máy chủ.
@@ -47,12 +48,16 @@ JSON mẫu (đáp án số đếm từ 0, hoặc dùng chữ A–F):
   "title": "Đề của mình",
   "subject": "calculus",
   "questions": [
-    { "prompt": "Đạo hàm của $x^2$?", "options": ["$x$", "$2x$", "$2$", "$0$"], "correct": "B", "explanation": "Áp dụng quy tắc đạo hàm hàm lũy thừa." }
+    { "prompt": "Đạo hàm của $x^2$?", "options": ["$x$", "$2x$", "$2$", "$0$"], "correct": "B", "explanation": "Hạ số mũ xuống rồi giảm số mũ đi 1, được $2x$.", "knowledge": "$(x^n)'=nx^{n-1}$.", "calculator": "MENU → Calculate → SHIFT ∫ (d/dx); nhập x² và x=3 → = để đối chiếu giá trị 6." }
   ]
 }
 ```
 
-`subject`: `calculus`, `probability` hoặc `other`. Bỏ `correct` hoặc đặt `null` nếu chưa có đáp án; câu đó được loại khỏi mẫu số khi chấm điểm. Hệ thống sử dụng đáp án trong file, không tự suy đoán đáp án. Không tạo lời giải cho các đề nguồn nếu file không có lời giải.
+`subject`: `calculus`, `probability` hoặc `other`. Bỏ `correct` hoặc đặt `null` nếu chưa có đáp án; câu đó được loại khỏi mẫu số khi chấm điểm. Đề riêng hỗ trợ `explanation`, `knowledge`, `calculator`; có thể sửa/thêm cả ba mục trong bước kiểm tra trước khi lưu. Khi không có nội dung, ứng dụng thông báo rõ thay vì tự tạo lời giải chưa được kiểm chứng.
+
+Toàn bộ 600 câu có sẵn được gắn nội dung học tập trong `content/`. `assignments.json` lưu dấu vân tay của câu hỏi, phương án và đáp án; build dừng nếu nguồn thay đổi mà chưa được rà lại. `content/calculus.mjs` và `probability.mjs` chứa lời giải, công thức nhớ và hướng dẫn máy theo dạng bài. `calculator.mjs` dẫn tài liệu Casio chính thức theo chức năng. `scripts/assign-guides.mjs` là bước biên soạn thủ công sau khi rà nội dung, không chạy tự động trong build.
+
+Một câu nguồn được hiệu chỉnh trong bản hiển thị: đề Giải tích `4AKMF9WC`, câu 33 có ∫₀¹ dx/(x²+√x); phương án A gốc `2 ln 2` sai. Giá trị đúng là `(2/3)ln 2+2π/(3√3)≈1,6712976965`. HTML gốc được giữ nguyên; ứng dụng ghi chú rõ hiệu chỉnh.
 
 HTML nguồn giữ nguyên công thức SVG; JSON/TXT hỗ trợ LaTeX bằng KaTeX. DOCX/PDF được đọc dưới dạng văn bản: công thức, bảng hoặc bố cục nhiều cột có thể mất định dạng, nên cần xem trước và sửa. PDF scan/ảnh chưa có OCR. Tối đa 20 MB, 500 câu/đề, 100 trang/PDF. Nội dung HTML được lọc trước khi hiển thị; không chạy script từ đề nhập.
 

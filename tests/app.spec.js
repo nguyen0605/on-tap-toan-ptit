@@ -23,10 +23,15 @@ test('library, formula rendering, practice, persisted progress, grading and hist
   });
   expect(svg.count).toBeGreaterThan(0); expect(svg.missing).toBe(0);
   await page.getByRole('radio').nth(0).click();
-  await page.getByRole('button', { name: 'Kiểm tra', exact: true }).click();
   await expect(page.locator('.feedback')).toBeVisible();
+  await expect(page.locator('.feedback-verdict')).toContainText('Chưa đúng');
+  await expect(page.locator('.feedback .study-note')).toHaveCount(2);
+  await expect(page.locator('.feedback')).toContainText('Các kết quả đồng khả năng');
+  await expect(page.locator('.feedback')).toContainText('Cần nhớ');
+  await expect(page.getByRole('radio').first()).toBeDisabled();
   await page.getByRole('button', { name: 'Đánh dấu', exact: true }).click();
   await page.getByRole('button', { name: 'Câu tiếp' }).click();
+  await expect(page.locator('.feedback')).toHaveCount(0);
   await page.getByRole('button', { name: 'Lưu & về thư viện' }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Tiếp tục làm bài' }).click();
@@ -35,6 +40,7 @@ test('library, formula rendering, practice, persisted progress, grading and hist
   await page.getByRole('button', { name: 'Xác nhận nộp bài' }).click();
   await expect(page.locator('.result-hero')).toBeVisible();
   await expect(page.locator('.review-card')).toHaveCount(30);
+  await expect(page.locator('.review-card .study-notes')).toHaveCount(30);
   await page.getByRole('button', { name: 'Về thư viện', exact: true }).click();
   await expect(page.locator('.resume-banner')).toHaveCount(0);
   await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
@@ -73,13 +79,15 @@ test('mobile TXT import, key editing, completing a custom exam, export and delet
   await expect(page.locator('.exam-card')).toHaveCount(0);
 });
 
-test('exam hides checks, automatically submits on expiry, and rejects malicious imported markup', async ({ page }) => {
+test('timed mode gives immediate feedback, automatically submits on expiry, and rejects malicious imported markup', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.exam-card')).toHaveCount(17);
   await page.locator('.start-button').first().click();
   await page.getByRole('button', { name: /^Thi thử/ }).click();
   await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Kiểm tra', exact: true })).toHaveCount(0);
+  await page.getByRole('radio').first().click();
+  await expect(page.locator('.feedback .study-notes')).toBeVisible();
   await page.getByRole('button', { name: 'Lưu & về thư viện' }).click();
   await page.evaluate(() => { const run = JSON.parse(localStorage.getItem('quiz-progress-v1')); run.deadline = Date.now() - 1000; localStorage.setItem('quiz-progress-v1', JSON.stringify(run)); });
   await page.reload();
@@ -123,4 +131,50 @@ test('DOCX import loads the Word reader and extracts a keyed question', async ({
   await page.locator('input[type=file]').setInputFiles({ name: 'sample.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
   await expect(page.getByRole('heading', { name: 'Kiểm tra đề vừa nạp' })).toBeVisible();
   await expect(page.locator('.import-question>summary')).toContainText('Đáp án B');
+});
+
+test('correct answer immediately shows three concise study rows and a verified calculator link on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Làm bài A3UTXJBW', exact: true }).click();
+  await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click();
+  await page.getByRole('button', { name: 'Đến câu 3', exact: true }).click();
+  await expect(page.locator('.study-notes')).toHaveCount(0);
+  const source = JSON.parse(await readFile('public/exams/probability-a3utxjbw.json', 'utf8'));
+  await page.getByRole('radio').nth(source.questions[2].correct).click();
+  await expect(page.locator('.feedback-verdict')).toHaveText('Chính xác!');
+  await expect(page.locator('.feedback .study-note')).toHaveCount(3);
+  await expect(page.locator('.calculator-note')).toContainText('SHIFT ÷');
+  await expect(page.getByRole('link', { name: 'Hướng dẫn Casio' })).toHaveAttribute('href', /support\.casio\.com.*permutation/);
+  expect(await page.locator('.feedback').innerText()).not.toContain('Chưa có');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/study-notes-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Lưu & về thư viện' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Tiếp tục làm bài' }).click();
+  await expect(page.locator('.feedback-verdict')).toHaveText('Chính xác!');
+  await expect(page.getByRole('radio').first()).toBeDisabled();
+});
+
+test('custom study notes can be edited, saved, shown and exported without losing the fields', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('nav').getByRole('button', { name: 'Nạp đề riêng' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ title: 'Đề có hướng dẫn', questions: [{ prompt: '2 + 2 = ?', options: ['4', '5'], correct: 0 }] })) });
+  await page.locator('.import-question>summary').click();
+  await page.getByText('Giải thích, kiến thức và Casio (tùy chọn)', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Giải thích câu 1' }).fill('Cộng hai số được 4.');
+  await page.getByRole('textbox', { name: 'Kiến thức câu 1' }).fill('Phép cộng số tự nhiên.');
+  await page.getByRole('textbox', { name: 'Casio câu 1' }).fill('MENU → Calculate; nhập 2+2 → =.');
+  await page.getByRole('button', { name: 'Lưu 1 câu vào thư viện' }).click();
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Xuất đề/ }).click();
+  const downloaded = await downloadEvent;
+  const data = JSON.parse(await readFile(await downloaded.path(), 'utf8'));
+  expect(data.questions[0].knowledge).toBe('Phép cộng số tự nhiên.');
+  expect(data.questions[0].calculator.text).toContain('2+2');
+  await page.locator('.start-button').click();
+  await page.getByRole('button', { name: 'Bắt đầu làm bài', exact: true }).click();
+  await page.getByRole('radio').first().click();
+  await expect(page.locator('.feedback .study-note')).toHaveCount(3);
+  await expect(page.locator('.feedback')).toContainText('Cộng hai số được 4.');
 });

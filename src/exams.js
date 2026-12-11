@@ -14,7 +14,10 @@ export function validateExam(input) {
       let correct = q.correct ?? q.answer ?? null;
       if (typeof correct === 'string') correct = /^[A-F]$/i.test(correct.trim()) ? correct.trim().toUpperCase().charCodeAt(0) - 65 : NaN;
       if (correct !== null && (!Number.isInteger(correct) || correct < 0 || correct >= q.options.length)) throw new Error(`Câu ${i + 1}: đáp án không khớp phương án.`);
-      return { id: `q${i + 1}`, prompt, options: q.options.map(String), correct, explanation: String(q.explanation || '') };
+      const calculatorText = typeof q.calculator === 'string' ? q.calculator : q.calculator?.text;
+      const source = q.calculator?.source;
+      const safeSource = typeof source === 'string' && /^https:\/\/support\.casio\.com\/global\/vi\/fx\/manual\/fx-580VNX_VI\//.test(source) ? source : '';
+      return { id: `q${i + 1}`, prompt, options: q.options.map(String), correct, explanation: String(q.explanation || ''), knowledge: String(q.knowledge || ''), calculator: calculatorText ? { text: String(calculatorText), ...(safeSource ? { source: safeSource } : {}) } : null };
     }),
   };
 }

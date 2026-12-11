@@ -1,6 +1,9 @@
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { DOMParser } from 'linkedom';
 import { parseHtml, SUBJECTS } from '../src/exams.js';
+import { enrichQuestion } from './study-content.mjs';
+
+const assignments = JSON.parse(await readFile('content/assignments.json', 'utf8'));
 
 await mkdir('public/exams', { recursive: true });
 const manifest = [];
@@ -11,6 +14,7 @@ for (const [folder, subject] of [['GiaiTich', 'calculus'], ['SXTK', 'probability
     const code = file.replace(/\.html$/, '').split('APMATHS-')[1];
     const id = `${subject}-${code.toLowerCase()}`;
     Object.assign(exam, { id, subject, code, title: `Đề APMATHS · ${code}`, duration: subject === 'calculus' ? 60 : 45 });
+    exam.questions = exam.questions.map((q) => enrichQuestion(q, assignments[id]?.[q.id], `${id}/${q.id}`));
     if (exam.questions.some((q) => q.correct === null)) throw new Error(`Thiếu đáp án: ${file}`);
     // Every rendered MathJax reference must resolve within the same question fragment.
     for (const q of exam.questions) {
